@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Rose bouquet in ASCII</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>html,body{height:100%;margin:0;background:#000}body{display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}canvas{max-width:100%;max-height:100%;aspect-ratio:791/1050}</style></head>
+<body><canvas id="c" width="791" height="1050"></canvas>
+<script>
+// Space pause, R restart, S screenshot
+const TAU=Math.PI*2,PI=Math.PI,LOOP=20,T_GROW=[.5,3],T_BUDS=[2.5,3.6],T_PAPER=[2.9,4.1],T_RIBBON=4.25,T_BLOSSOM=[4.4,5.1],GROWN=5.1,T_OPEN=5,STAGGER=.38,OPEN=2.6,T_GLEAM=[14.6,15.8],T_FALL=15.2,T_MSG=13,FLASH=.6;
+const CREDIT="@dwcminh.ascii",MESSAGE="F O R   Y O U   <3";
+const FILL=["1il!;:","rtfjcvxz=+","aeoun0{}[]<>","08B$#&%Q"].map(p=>[...Array(12)].map((_,k)=>p.charCodeAt(k%p.length)));
+const cc=s=>s.charCodeAt(0);
+const [STEM,LEAF,SEPAL,PETAL,EDGE,GLINT,PAPER,PAPER_IN,RIBBON,DUST,GOLD,FOLIAGE,BLOSSOM,STAR_PINK,STAR_BLUE]=[...Array(15).keys()];
+const COLORS=[[70,200,96],[52,196,84],[80,206,100],[255,34,64],[255,120,146],[255,255,255],[212,220,236],[128,136,156],[255,190,80],[220,228,245],[255,214,150],[34,130,62],[255,244,248],[255,150,190],[170,205,255]].map(c=>c.map(v=>v/255));
+const WHITE=[1,1,1],SHADES=[[[235,70,140],[250,140,190]],[[255,105,165],[255,170,210]],[[245,85,150],[252,155,198]],[[255,150,195],[255,200,225]],[[255,190,218],[255,225,238]]].map(s=>s.map(c=>c.map(v=>v/255)));
+const ROSE_COLOURS=[0,1,2,1,2,1,2,3,4,0,3,4,0,3,4,0,3,4,0].map(i=>SHADES[i]),N_ROSES=19,PAPER_LIGHT=.66,PAPER_IN_LIGHT=.40;
+const sm=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)},cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)+1e-9)),
+mv=(M,p)=>[dot(M[0],p),dot(M[1],p),dot(M[2],p)],mm=(A,B)=>A.map(r=>[0,1,2].map(j=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
+const rnd=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const spinY=a=>{const c=Math.cos(a),s=Math.sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]};
+function turnTo(d){d=norm(d);const v=cross([0,1,0],d),c=d[1];if(Math.hypot(...v)<1e-9)return[[1,0,0],[0,1,0],[0,0,1]];const k=[[0,-v[2],v[1]],[v[2],0,-v[0]],[-v[1],v[0],0]],kk=mm(k,k);return[0,1,2].map(i=>[0,1,2].map(j=>(i==j)+k[i][j]+kk[i][j]/(1+c)))}
+// surface normals of a grid (R rows x C cols) of points, turned to face `out`
+function nrm(P,R,C,out){const g=(ax,i,j)=>{let a,b;if(ax){a=Math.max(j-1,0);b=Math.min(j+1,C-1);return mul(sub(P[i*C+b],P[i*C+a]),1/(b-a))}a=Math.max(i-1,0);b=Math.min(i+1,R-1);return mul(sub(P[b*C+j],P[a*C+j]),1/(b-a))};
+ return P.map((_,x)=>{const n=norm(cross(g(1,(x/C)|0,x%C),g(0,(x/C)|0,x%C))),o=typeof out=='function'?out(x):out;return dot(n,o)<0?mul(n,-1):n})}
+// one rose
+const SP=300,AC=10,A0=2.2*PI,A1=20*PI,STEPS=50,ANG=[],ALG=[];
+for(let i=0;i<AC;i++)for(let j=0;j<SP;j++){ANG.push(A0+(A1-A0)*j/(SP-1));ALG.push(i/(AC-1))}
+const pid0=Math.floor(3.6*A0/TAU),PID=ANG.map(a=>Math.floor(3.6*a/TAU)-pid0),OUTER=ANG.map(a=>1-(a-A0)/(A1-A0)),HEART=OUTER.map(o=>.66+.34*o**.8),PET={},SEPS={};
+function petals(o){const key=Math.round(o*STEPS)/STEPS;if(PET[key])return PET[key];const spr=1.4+4.2*key,wr=sm(key/.7),fx=.8*(.72+.28*wr),fy=.8*(.66+.34*wr);
+ const p=ANG.map((a,x)=>{const A=ALG[x],ln=PI/2*Math.exp(-a/(spr*PI)),m=((3.6*a)%TAU+TAU)%TAU,wd=1-.5*(1.25*(1-m/PI)**2-.25)**2,cup=1.95653*A*A*(1.27689*A-1)**2*Math.sin(ln),r=wd*(A*Math.sin(ln)+cup*Math.cos(ln)),y=wd*(A*Math.cos(ln)-cup*Math.sin(ln));return[r*Math.sin(a)*fx,y*fy,r*Math.cos(a)*fx]});
+ return PET[key]=[p,nrm(p,AC,SP,x=>[Math.sin(ANG[x]),.3,Math.cos(ANG[x])])]}
+function sepals(o){o=Math.round(o*10)/10;if(SEPS[o])return SEPS[o];const P=[],N=[],reach=.24+.06*o,droop=.10+.14*o;
+ for(let i=0;i<5;i++){const a=TAU*i/5+.6,out=[Math.sin(a),0,Math.cos(a)],side=[Math.cos(a),0,-Math.sin(a)],b0=add([0,.03,0],mul(out,.03)),b1=add(mul(out,.16),[0,.10-.10*o,0]),b2=sub(mul(out,reach),[0,droop,0]),pts=[];
+  for(let w=0;w<3;w++)for(let l=0;l<10;l++){const u=l/9,m=[0,1,2].map(c=>(1-u)**2*b0[c]+2*(1-u)*u*b1[c]+u*u*b2[c]),hf=.05*Math.sin(PI*Math.min(u*1.5,1)/2)*(1-u)**.7;pts.push(add(m,mul(side,hf*(w-1))))}
+  P.push(...pts);N.push(...nrm(pts,3,10,[0,1,0]))}
+ return SEPS[o]=[P,N]}
+// the bouquet layout
+const ROSE_SIZE=.3,WAIST=[0,-.62,0],BOTTOM_Y=-1.1,DOME=[0,-.38,0],DOME_R=.64,RT=.47;
+const onDome=(t,a)=>[Math.sin(t)*Math.sin(a),Math.cos(t),Math.sin(t)*Math.cos(a)];
+const DIR=[onDome(0,0),...[...Array(6)].map((_,k)=>onDome(RT,TAU*k/6+TAU/12)),...[...Array(12)].map((_,k)=>onDome(2*RT,TAU*k/12))];
+const POS=DIR.map(d=>add(DOME,mul(d,DOME_R))),r5=rnd(5),ROT=DIR.map(d=>mm(turnTo(d),spinY(r5()*TAU)));
+const order=[0,1,4,2,5,3,6,...[...Array(12)].map((_,j)=>7+(5*j)%12)],START=[];order.forEach((k,i)=>START[k]=T_OPEN+STAGGER*i);
+const STEM_TOP=Math.max(...POS.map(p=>p[1])),growTime=y=>T_GROW[0]+(T_GROW[1]-T_GROW[0])*cl((y-BOTTOM_Y)/(STEM_TOP-BOTTOM_Y));
+const rb=rnd(23),BUD_POP=POS.map(q=>T_BUDS[0]+(T_BUDS[1]-T_BUDS[0]-.35)*(q[1]+.01)/(STEM_TOP+.01)+.35*rb());
+const opening=t=>START.map(s=>{const e=sm((t-s)/OPEN);return e*(1.35-.35*e)});
+function tube(c,r,m){const P=[],N=[];c.forEach((p,i)=>{const d=norm(sub(c[Math.min(i+1,c.length-1)],c[Math.max(i-1,0)])),s=norm(cross(d,[0,0,1])),u=cross(s,d);for(let k=0;k<m;k++){const a=TAU*k/m,n=add(mul(s,Math.cos(a)),mul(u,Math.sin(a)));P.push(add(p,mul(n,r)));N.push(n)}});return[P,N]}
+const B={P:[],N:[],T:[],K:[],A:[],pop:[],C:[],G:[],R:[]};
+const put=(P,N,t,k,a,pp,c,g,rim)=>{P.forEach((p,i)=>{B.P.push(...p);B.N.push(...N[i]);B.T.push(t);B.K.push(typeof k=='function'?k(i):k);B.A.push(typeof a=='function'?a(i,p):a);B.pop.push(pp?1:0);B.C.push(...(c||p));B.G.push(g);B.R.push(rim?rim[i]:0)})};
+const lin=(n,i)=>i/(n-1),sp_=k=>k?[.026*Math.sin(1.7*k),0,.026*Math.cos(1.7*k)]:[0,0,0];
+for(let k=0;k<9;k++){const sp=sp_(k),top=add(add(WAIST,sp),[0,.1,0]),end=add(add(WAIST,mul(sp,2.4)),[0,BOTTOM_Y-WAIST[1],0]),[P,N]=tube([...Array(40)].map((_,i)=>add(top,mul(sub(end,top),lin(40,i)))),.013,6);put(P,N,STEM,1,(i,p)=>growTime(p[1]),0,0,1)}
+for(let k=0;k<N_ROSES;k++){const base=sub(POS[k],mul(DIR[k],.02)),s=add(add(WAIST,[0,.1,0]),[.026*Math.sin(1.7*k),0,.026*Math.cos(1.7*k)]),bd=[.35*base[0],.5*(s[1]+base[1]),.35*base[2]],
+ [P,N]=tube([...Array(30)].map((_,i)=>{const u=lin(30,i);return[0,1,2].map(c=>(1-u)**2*s[c]+2*(1-u)*u*bd[c]+u*u*base[c])}),.011,5);put(P,N,STEM,1,(i,p)=>growTime(p[1]),0,0,1)}
+{const gs=growTime(0),P=[],ti=[];for(let a=0;a<90;a++)for(let j=0;j<20;j++){const tl=1.25*j/19,an=TAU*a/90,r=.6+.012*Math.sin(7*an+14*tl);P.push(add(DOME,mul([Math.sin(tl)*Math.sin(an),Math.cos(tl),Math.sin(tl)*Math.cos(an)],r)));ti.push(tl)}
+ put(P,nrm(P,90,20,[0,1,0]),FOLIAGE,50,i=>gs+(T_GROW[1]-gs)*ti[i]/1.25,0,0,.55)}
+for(let j=1;j<7;j++){const a=TAU*j/8+TAU/16,base=[.6*Math.sin(a),-.17,.6*Math.cos(a)],d=norm([Math.sin(a),.05,Math.cos(a)]),L=.3+.03*Math.sin(5*a),wide=norm(cross(d,[0,1,0])),up=cross(wide,d),P=[],S=[];
+ for(let w=0;w<11;w++)for(let i=0;i<34;i++){const s=i/33,wv=-1+w/5,half=.3*L*Math.sqrt(s)*(1-s)**.8*1.9*(1+.06*Math.sin(s*40));P.push(add(add(add(base,mul(d,s*L)),mul(wide,wv*half)),mul(up,.1*L*wv*wv-.28*L*s**1.8)));S.push(s)}
+ put(P,nrm(P,11,34,up),LEAF,20+j,i=>growTime(base[1])+.12*j+.5*S[i],0,0,1)}
+{const P=[],ap=[],rim=[];for(let v=0;v<28;v++)for(let j=0;j<150;j++){const a=TAU*j/150,vv=v/27,top=-.15+.6*(1-Math.cos(a))/2+.03*Math.cos(9*a),r=(.075+(.645+.2*(1-Math.cos(a))/2)*vv**.75)*(1+.07*vv*Math.sin(9*a));
+ P.push([r*Math.sin(a),WAIST[1]+vv*(top-WAIST[1]),r*Math.cos(a)]);rim.push(vv>.965?1:0);ap.push(T_PAPER[0]+(T_PAPER[1]-T_PAPER[0])*(.6*(1+Math.cos(a))/2+.4*vv))}
+ put(P,nrm(P,28,150,i=>{const p=P[i];return[p[0],0,p[2]]}),PAPER,60,i=>ap[i],0,0,1,rim)}
+{const knot=add(WAIST,[0,0,.1]),R=T_RIBBON,band=[],bw=[];for(let w=0;w<6;w++)for(let j=0;j<120;j++){const a=TAU*j/120;band.push([.09*Math.sin(a),WAIST[1]+.022*(-1+w/2.5),.09*Math.cos(a)])}
+ put(band,band.map(p=>norm([p[0],0,p[2]])),RIBBON,70,R,1,WAIST,1);
+ [[-1,71],[1,72]].forEach(([sd,k])=>{const P=[];for(let q=0;q<9;q++)for(let i=0;i<80;i++){const u=TAU*i/79,qq=q/8,rx=.03+.055*qq,ry=.01+.036*qq;let x=sd*(.02+rx+rx*Math.cos(u+PI)),y=ry*Math.sin(u);const tp=sd*.3;[x,y]=[x*Math.cos(tp)-y*Math.sin(tp),x*Math.sin(tp)+y*Math.cos(tp)];P.push(add(knot,[x,y,.03*Math.sin(u/2)**2+.015*qq]))}
+  put(P,nrm(P,9,80,[0,.3,1]),RIBBON,k,R,1,knot,1)});
+ [[-1,73],[1,74]].forEach(([sd,k])=>{const P=[],keep=[];for(let w=0;w<7;w++)for(let i=0;i<40;i++){const s=i/39,wv=-1+w/3,c=[sd*(.03+.08*s),-.02-.22*s,.03+.03*Math.sin(3*s)];keep.push(s<1-.1*(1-Math.abs(wv)));P.push(add(add(knot,c),mul([.03*Math.cos(.4*sd),.03*Math.sin(.4*sd),0],wv)))}
+  const N=nrm(P,7,40,[0,0,1]);put(P.filter((_,i)=>keep[i]),N.filter((_,i)=>keep[i]),RIBBON,k,R,1,knot,1)});
+ {const P=[];for(let q=0;q<6;q++)for(let i=0;i<40;i++){const u=TAU*i/40,qq=q/5;P.push(add(knot,[.032*qq*Math.cos(u),.028*qq*Math.sin(u),.035-.02*qq*qq]))}put(P,nrm(P,6,40,[0,0,1]),RIBBON,75,R,1,knot,1)}}
+const NB=B.T.length,BG={n:NB,P:Float32Array.from(B.P),N:Float32Array.from(B.N),T:Uint8Array.from(B.T),K:Int32Array.from(B.K),A:Float32Array.from(B.A),pop:Uint8Array.from(B.pop),C:Float32Array.from(B.C),G:Float32Array.from(B.G),R:Uint8Array.from(B.R),tone:new Float32Array(NB*3)};
+B.T.forEach((t,i)=>BG.tone.set(COLORS[t],3*i));
+// baby's breath, falling petals, sparks, stars
+const N_BL=110,rbl=rnd(41),BL=[...Array(N_BL)].map(()=>[rbl(),rbl(),rbl()]),BLOSSOM_P=BL.map(b=>{const t=2*RT+.12+.3*b[0],a=b[1]*TAU;return add(DOME,mul(onDome(t,a),DOME_R+.1))});
+const rba=rnd(43),BLOSSOM_APPEAR=BL.map(()=>T_BLOSSOM[0]+(T_BLOSSOM[1]-T_BLOSSOM[0])*rba());
+const N_FALL=18,FALL_PERIOD=5,rf=rnd(17),FALL=[...Array(N_FALL)].map(()=>[...Array(8)].map(rf)),FALL_POSES=[["(",")"],["/",""],["-",""],["\\",""],["{","}"],["<",">"]],FALL_TURN=[0,1,2,3,4,3,2,1],FALL_FROM=DIR.map((d,k)=>k).filter(k=>DIR[k][2]>-.3);
+const rp=rnd(13),POP=[...Array(N_ROSES)].map(()=>[...Array(14)].map(()=>[rp(),rp(),rp(),rp()])),rs=rnd(21),STARS=[...Array(460)].map(()=>[...Array(6)].map(rs));
+// camera
+const EYE=[0,1.75,4],FW=norm(sub([0,-.28,0],EYE)),RG=norm(cross(FW,[0,1,0])),UPv=cross(RG,FW),VW=mul(FW,-1);
+const look=p=>{const r=sub(p,EYE);return[dot(r,RG),dot(r,UPv),dot(r,FW)]};
+const CW=7,CH=10,FONT_PX=11,COLS=113,ROWS=105,W=COLS*CW,H=ROWS*CH,FOCAL=3.3,MIDDLE=.5,FOLD=.12,TRAIL=.45,MONO="consolas,menlo,dejavusansmono,couriernew,monospace",asp=W/H;
+const cvs=document.getElementById("c"),ctx=cvs.getContext("2d"),tc=document.createElement("canvas");tc.width=W;tc.height=H;const tx=tc.getContext("2d");
+const ch=new Uint8Array(ROWS*COLS),col=new Float32Array(ROWS*COLS*3),steady=new Uint8Array(ROWS*COLS);
+const sway=t=>.38*Math.sin(TAU*t/LOOP)*sm(t/1.5);
+const projX=(x,z)=>Math.floor((.5+x/Math.max(z,.2)*FOCAL*.5/asp)*COLS),projY=(y,z)=>Math.floor((MIDDLE-y/Math.max(z,.2)*FOCAL*.5)*ROWS);
+function rays(cy,cx,reach,rgb,st=1,over=1){const set=(y,x,c,k)=>{ch[y*COLS+x]=cc(c);col.set(rgb.map(v=>v*k),3*(y*COLS+x))};
+ for(let d=1;d<=reach;d++){const f=(1-d/(reach+1))*st,arms=[[0,1,"-"],[0,-1,"-"],[1,0,"|"],[-1,0,"|"]];if(d<=reach>>1)arms.push([1,1,"\\"],[-1,-1,"\\"],[1,-1,"/"],[-1,1,"/"]);
+  for(const[dy,dx,s]of arms){const y=cy+dy*d,x=cx+dx*d*(dy?1:2),k=f*(dx&&dy?.7:1);if(y>=0&&y<ROWS&&x>=0&&x<COLS){const o=3*(y*COLS+x);if(Math.max(col[o],col[o+1],col[o+2])<k*over)set(y,x,s,k)}}}
+ if(cy>=0&&cy<ROWS&&cx>=0&&cx<COLS)set(cy,cx,"*",1.3*st)}
+const RC=[];
+function roseG(k,o,fl){const key=Math.round(o*STEPS)+"|"+fl;if(RC[k]&&RC[k].key==key)return RC[k];
+ const[p,n]=petals(o),[sp,sn]=sepals(o),M=ROT[k],sz=ROSE_SIZE*(1+.12*fl),np_=p.length,L=np_+sp.length,G={key,n:L,ap:BUD_POP[k],pop:1,c:POS[k],P:new Float32Array(L*3),N:new Float32Array(L*3),T:new Uint8Array(L),K:new Int32Array(L),tone:new Float32Array(L*3),G:new Float32Array(L),W:new Float32Array(L)};
+ for(let i=0;i<L;i++){const pet=i<np_,q=pet?p[i]:sp[i-np_],nn=pet?n[i]:sn[i-np_],rim=pet&&ALG[i]>.92;
+  G.P.set(add(POS[k],mv(M,mul(q,sz))),3*i);G.N.set(mv(M,nn),3*i);G.T[i]=pet?(rim?EDGE:PETAL):SEPAL;G.K[i]=pet?1000+100*k+PID[i]:40+k;G.tone.set(pet?ROSE_COLOURS[k][rim?1:0].map(v=>v+(1-v)*.22*OUTER[i]**1.5):COLORS[SEPAL],3*i);G.G[i]=pet?HEART[i]:1;G.W[i]=pet?.75*fl:0}
+ return RC[k]=G}
+function frame(t){
+ const Ry=spinY(sway(t)),op=opening(t),R=[[...Ry[0]],[...Ry[1]],[...Ry[2]]];
+ const kd=norm([.45,.8,.55]),sh=norm([.9*Math.sin(t*.5),.35,.6]),hk=norm(add(kd,VW)),hs=norm(add(sh,VW));
+ const part=new Int32Array(ROWS*COLS).fill(-1),depth=new Float32Array(ROWS*COLS).fill(99),lum=new Float32Array(ROWS*COLS),tag=new Uint8Array(ROWS*COLS),tint=new Float32Array(ROWS*COLS*3);
+ const groups=[BG],heads=[];
+ for(let k=0;k<N_ROSES;k++){if(dot(mv(Ry,DIR[k]),VW)<-.3)continue;const fl=t>=START[k]?+(cl(1-(t-START[k])/FLASH)**2).toFixed(1):0;groups.push(roseG(k,Math.round(op[k]*STEPS)/STEPS,fl));heads.push([mv(Ry,add(POS[k],mul(DIR[k],.1*(.5+op[k])))),t>=START[k]?cl(1-(t-START[k])/FLASH)**2:0])}
+ const gleam=t>T_GLEAM[0]&&t<T_GLEAM[1]+.3,gat=-.35+.7*(t-T_GLEAM[0])/(T_GLEAM[1]-T_GLEAM[0]);
+ for(const G of groups)for(let i=0;i<G.n;i++){
+  const age=t-(G.A?G.A[i]:G.ap);if(age<0)continue;const pop=G.pop===1||(G.pop&&G.pop[i]);
+  let px=G.P[3*i],py=G.P[3*i+1],pz=G.P[3*i+2];
+  if(pop&&age<FLASH){const g=sm(age/.2)*(1+.35*cl(1-age/FLASH)**2),c=G.C?[G.C[3*i],G.C[3*i+1],G.C[3*i+2]]:G.c;px=c[0]+(px-c[0])*g;py=c[1]+(py-c[1])*g;pz=c[2]+(pz-c[2])*g}
+  const X=R[0][0]*px+R[0][2]*pz,Z=R[2][0]*px+R[2][2]*pz,rx=X-EYE[0],ry=py-EYE[1],rz=Z-EYE[2],z=rx*FW[0]+ry*FW[1]+rz*FW[2];if(z<=.2)continue;
+  const cx=rx*RG[0]+ry*RG[1]+rz*RG[2],cy=rx*UPv[0]+ry*UPv[1]+rz*UPv[2],ix=projX(cx,z),iy=projY(cy,z);if(ix<0||ix>=COLS||iy<0||iy>=ROWS)continue;const c=iy*COLS+ix;if(z>=depth[c])continue;
+  const nx0=G.N[3*i],ny=G.N[3*i+1],nz0=G.N[3*i+2],n=[R[0][0]*nx0+R[0][2]*nz0,ny,R[2][0]*nx0+R[2][2]*nz0];
+  let tg=G.T[i],r=G.tone[3*i],g=G.tone[3*i+1],b=G.tone[3*i+2];
+  const back=dot(n,VW)<0,sd=back?-1:1,df=cl(sd*dot(n,kd)),a2=cl(sd*dot(n,hk))**2,b2=cl(sd*dot(n,hs))**2;
+  let s=(.62+.6*df+(tg==RIBBON?.9:.3)*(a2**12+.7*b2**9))*(G.G?G.G[i]:G===BG?1:1);if(G===BG&&tg==FOLIAGE)s*=.55;
+  if(tg==PAPER){s=.4+.45*df+1.1*(a2**3+b2**3);if(back&&!G.R[i]){tg=PAPER_IN;[r,g,b]=COLORS[PAPER_IN]}}
+  if(gleam&&tg==RIBBON){const q=Math.exp(-(((cx-gat)/.05)**2));s+=1.45*q;r+=(1-r)*.7*q;g+=(1-g)*.7*q;b+=(1-b)*.7*q}
+  if(G.W){const w=G.W[i];r+=(1-r)*w;g+=(1-g)*w;b+=(1-b)*w;s+=.8*w}
+  if(age<FLASH){if(!pop){if(age<.14){tg=GLINT;s=1.2;r=g=b=1}}else{const f=cl(1-age/FLASH)**2;r+=(1-r)*f;g+=(1-g)*f;b+=(1-b)*f;s+=1.3*f}}
+  depth[c]=z;part[c]=G.K[i];lum[c]=s;tag[c]=tg;tint[3*c]=r;tint[3*c+1]=g;tint[3*c+2]=b}
+ ch.fill(0);col.fill(0);steady.fill(0);const sparkle=[];
+ for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const x=r*COLS+c,P=part[x];if(P<0)continue;let gx=0,gy=0,ed=0;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const rr=r+dy,c2=c+dx,inb=rr>=0&&rr<ROWS&&c2>=0&&c2<COLS,nb=inb?part[rr*COLS+c2]:-1,nz=inb?depth[rr*COLS+c2]:99;
+   const out=nb<0||(nb!=P&&nz>depth[x]+FOLD)||(nb>=1000&&P>=1000&&((nb/100)|0)!=((P/100)|0)&&nz>=depth[x]);if(out){gx+=dx;gy+=dy;if(!dx||!dy)ed=1}}
+  const h=(r*7919+c*104729)%9973,lv=cl(Math.floor(lum[x]*3.2),0,3);let code;
+  if(ed){const ax=Math.abs(gx),ay=Math.abs(gy);code=ax+ay==0?cc("+"):ax>2*ay?cc("|"):ay>2*ax?(gy>0?cc("_"):cc("-")):(gx*gy>0?cc("/"):cc("\\"))}else code=FILL[lv][(h+Math.floor(t*4+h%11))%12];
+  if(tag[x]==GLINT){code=cc("*");sparkle.push([lum[x]+(h%7)*.01,r,c])}
+  let li=ed?Math.max(.85,lum[x]):cl(.45+.55*lum[x]/.9,.45,1.25);if(tag[x]==PAPER)li*=PAPER_LIGHT;else if(tag[x]==PAPER_IN)li*=PAPER_IN_LIGHT;
+  ch[x]=code;for(let q=0;q<3;q++)col[3*x+q]=tint[3*x+q]*li;steady[x]=1}
+ // particles
+ const fx=[];BLOSSOM_P.forEach((p,i)=>{const on=t>=BLOSSOM_APPEAR[i],li=cl(1-(t-BLOSSOM_APPEAR[i])/FLASH)**2*on;fx.push([mv(Ry,p),(.55+.35*cl(Math.sin(t*1.3+BL[i][2]*40))**4+.9*li)*on,BLOSSOM])});
+ for(let k=0;k<N_ROSES;k++){const age=t-(START[k]+.85*OPEN);if(!(age>0&&age<1.4))continue;for(const g of POP[k]){const a=g[0]*TAU,up=.4+.8*g[1],sp=.45+.5*g[2],head=add(POS[k],mul(DIR[k],.12));
+  fx.push([mv(Ry,[head[0]+Math.cos(a)*sp*age,head[1]+up*age-.9*age*age,head[2]+Math.sin(a)*sp*age]),(1-age/1.4)**1.2*(.8+.5*g[3]),g[3]>.5?GLINT:GOLD])}}
+ for(const g of STARS){const m=g[2]%.25,beat=2.5+4.5*g[3],pk=cl(1-Math.abs((t/beat+g[4])%1-.5)*beat/.24);
+  fx.push([[2.5*g[0]-1.25+.04*Math.sin(t*.5+g[5]*TAU),-1.75+3.1*((g[1]+t*.006*(.5+g[3]))%1),-1.3+2.2*g[2]],.3+.35*g[5]+pk**1.5,m<.045?STAR_PINK:m<.08?STAR_BLUE:m<.105?GOLD:GLINT])}
+ const hot=[];
+ for(const[p,s,k]of fx){const[x,y,z]=look(p);if(s<=.04||z<=.2)continue;const qx=projX(x,z),qy=projY(y,z);if(qx<0||qx>=COLS||qy<0||qy>=ROWS)continue;const c=qy*COLS+qx,bd=part[c]>=0,bl=k==BLOSSOM;
+  if(bl&&bd&&z>depth[c]+.01)continue;if(!(!bd||(z<depth[c]-.05&&(bl||s>.6))))continue;
+  ch[c]=cc(bl?(s>.8?"*":"o"):s>.7?"*":s>.35?"+":".");const f=cl(bl?s:.25+s,0,1.3);for(let q=0;q<3;q++)col[3*c+q]=COLORS[k][q]*f;steady[c]=bl?1:0;if(!bl&&s>.8)hot.push([s,qy,qx,k])}
+ hot.sort((a,b)=>b[0]-a[0]).slice(0,6).forEach(([s,y,x,k])=>rays(y,x,Math.floor(1+4*Math.min(s,1.3)**2/1.3),COLORS[k],.75*Math.min(s,1.2)));
+ // falling petals
+ FALL.forEach(([a,b,c,d,e,f,g,h],k)=>{const since=t-T_FALL-k*FALL_PERIOD/N_FALL;if(since<0)return;const age=since%FALL_PERIOD,rose=FALL_FROM[Math.floor(a*FALL_FROM.length)],
+  st=add(POS[rose],mv(ROT[rose],mul([Math.cos(b*TAU),.1,Math.sin(b*TAU)],ROSE_SIZE*.35))),
+  pos=mv(Ry,add(st,[.2*(c-.5)*age+.06*Math.sin(age*(2+2*d)+e*TAU),-.3*age,.25*age*f+.05*Math.cos(age*(2+g)+h*TAU)])),
+  pose=FALL_TURN[Math.floor(age*(3+3*d)+e*8)%8],fade=sm(age/.3)*sm((FALL_PERIOD-age)/.6),[fx_,fy_,fz_]=look(pos),cx=projX(fx_,fz_),cy=projY(fy_,fz_);
+  FALL_POSES[pose].forEach((l,j)=>{const x=cx+j;if(l&&cy>=0&&cy<ROWS&&x>=0&&x<COLS){const o=cy*COLS+x;if(part[o]<0||fz_<depth[o]){ch[o]=cc(l);for(let q=0;q<3;q++)col[3*o+q]=ROSE_COLOURS[rose][0][q]*1.15*fade;steady[o]=0}}})});
+ // flares
+ for(const[hp,f]of heads)if(f>.15){const[x,y,z]=look(hp);rays(projY(y,z),projX(x,z),Math.floor(3+5*f),WHITE,.6+.6*f)}
+ sparkle.sort((a,b)=>b[0]-a[0]).slice(0,4).forEach(([,r,c],n)=>rays(r,c,Math.floor(3+5*(.5+.5*Math.sin(t*6+n*1.9))),WHITE,1,2.2));
+ const kn=()=>look(mv(spinY(sway(t)),add(WAIST,[0,0,.13])));
+ if(t>=T_RIBBON&&t<T_RIBBON+FLASH){const[x,y,z]=kn(),g=(1-(t-T_RIBBON)/FLASH)**2;rays(projY(y,z),projX(x,z),Math.floor(2+6*g),WHITE,.6+.6*g)}
+ if(t>T_GLEAM[1]-.2&&t<T_GLEAM[1]+.6){const[x,y,z]=kn(),g=Math.exp(-(((t-T_GLEAM[1]-.15)/.2)**2));rays(projY(y,z),projX(x,z),Math.floor(2+5*g),COLORS[GOLD],.5+.7*g)}
+ return t>T_MSG?message(t):null}
+const PINK=[1,.74,.86],LOVE=[1,.16,.3];
+function message(t){const size=Math.max(8,Math.round(15*W/792)),adv=.6*size,x0=(W-adv*MESSAGE.length)/2,[,y,z]=look([0,BOTTOM_Y-.28,0]),row=projY(y,z),
+ c0=Math.floor(x0/CW)-2,c1=Math.floor((x0+adv*MESSAGE.length)/CW)+3,reach=Math.ceil(.75*size/CH);
+ for(let r=Math.max(row-reach,0);r<=Math.min(row+reach,ROWS-1);r++)for(let c=Math.max(c0,0);c<Math.min(c1,COLS);c++){ch[r*COLS+c]=0;col.fill(0,3*(r*COLS+c),3*(r*COLS+c)+3)}
+ const shown=Math.min(MESSAGE.length,Math.floor((t-T_MSG)*10)),love=MESSAGE.indexOf("<3"),ph=(t-T_MSG-love/10+.6)%1.1,beat=Math.exp(-((ph/.06)**2))+.55*Math.exp(-(((ph-.24)/.06)**2)),L=[];
+ for(let i=0;i<shown;i++){const l=MESSAGE[i];if(l==" ")continue;const nw=cl(1-((t-T_MSG)*10-i)/3);let tn;
+  if(i>=love)tn=LOVE.map((v,q)=>(v+(1-v)*nw)*(1+.5*beat));else{const sh=cl(Math.sin(t*2.6-i*.55))**6;tn=PINK.map(v=>v+(1-v)*Math.max(nw,.8*sh))}
+  L.push([l,x0+adv*(i+.5),tn.map(v=>cl(v))])}
+ return{size,y:(row+.5)*CH,L}}
+function glyphs(g,c,only){g.font=FONT_PX+"px "+MONO;g.textAlign="center";g.textBaseline="middle";
+ for(let r=0;r<ROWS;r++)for(let q=0;q<COLS;q++){const x=r*COLS+q;if(!ch[x]||steady[x]!=only)continue;g.fillStyle=`rgb(${cl(col[3*x])*255|0},${cl(col[3*x+1])*255|0},${cl(col[3*x+2])*255|0})`;g.fillText(String.fromCharCode(ch[x]),q*CW+CW/2,r*CH+CH/2+1)}}
+let t=0,paused=false,last=performance.now();
+function draw(){const m=frame(t);
+ tx.globalCompositeOperation="source-over";tx.fillStyle=`rgba(0,0,0,${1-TRAIL})`;tx.fillRect(0,0,W,H);tx.globalCompositeOperation="lighten";glyphs(tx,0,0);   // moving letters leave a trail
+ ctx.globalCompositeOperation="source-over";ctx.drawImage(tc,0,0);ctx.globalCompositeOperation="lighten";glyphs(ctx,0,1);ctx.globalCompositeOperation="source-over";
+ if(m){ctx.font=m.size+"px "+MONO;ctx.textAlign="center";ctx.textBaseline="middle";for(const[l,x,rgb]of m.L){ctx.fillStyle=`rgb(${rgb.map(v=>v*255|0)})`;ctx.fillText(l,x,m.y)}}
+ ctx.font="15px "+MONO;ctx.textAlign="left";ctx.fillStyle="rgb(110,104,120)";ctx.fillText("Space pause · R restart · S screenshot",24,H-18-22+8);
+ ctx.textAlign="right";ctx.fillStyle="rgb(255,122,182)";ctx.fillText(`${Math.floor(t*2)%2?" ":"●"} t ${t.toFixed(2).padStart(5,"0")}s`,W-24,28)}
+function loop(now){const dt=Math.min((now-last)/1000,1/15);last=now;if(!paused){t+=dt;if(t>LOOP)t=0;draw()}requestAnimationFrame(loop)}
+addEventListener("keydown",e=>{if(e.code=="Space"){paused=!paused;e.preventDefault()}else if(e.key=="r"||e.key=="R")t=0;else if(e.key=="s"||e.key=="S")cvs.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`bouquet_${Date.now()}.png`;a.click()})});
+draw();requestAnimationFrame(loop);
+</script></body></html>
