@@ -1,4 +1,4 @@
-# 🌸 Pink Flower – Animated Rose Bouquet
+#  Pink Flower – Animated Rose Bouquet
 
 ## About the Project
 
